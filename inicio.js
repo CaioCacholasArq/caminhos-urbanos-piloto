@@ -1,4 +1,4 @@
-const cfg={"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "piloto", "experimentalVK": true, "fileSizes": {"piloto.pck": 51511572, "piloto.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "persistentPaths": []}, endpoint="https://script.google.com/macros/s/AKfycbwOTy3hC4saA7AoTzb3Zn2Z5wPi-dAxD-8jUAHuA6ahIcI2azFW_zBn7o-3NsZogu_X/exec";
+const cfg={"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "piloto", "experimentalVK": true, "fileSizes": {"piloto.pck": 51512228, "piloto.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "persistentPaths": []}, endpoint="https://script.google.com/macros/s/AKfycbwOTy3hC4saA7AoTzb3Zn2Z5wPi-dAxD-8jUAHuA6ahIcI2azFW_zBn7o-3NsZogu_X/exec";
 
 'use strict';
 const $=key=>document.getElementById(key),canvas=$('canvas'),format='CU/10.39/v1';
@@ -8,6 +8,48 @@ let inFlight=null,lastAction=0,renewed=0,expired=false;
 client.b13Touch=matchMedia('(pointer:coarse)').matches;
 client.pilotoBloqueado=false;
 client.pilotoXR=false;
+client.pilotoJanelaXR=false;
+function setupWindowPointer(){
+  // Em uma janela do visor, um gatilho pode gerar pointerup, click ou ambos.
+  // A entrada no WebXR precisa ocorrer durante o próprio gesto do usuário.
+  if(!client.PointerEvent||!(client.pilotoXR||/OculusBrowser|Quest Browser/i.test(navigator.userAgent)))return;
+  client.pilotoJanelaXR=true;
+  let held=null,completed=null;
+  function enabled(){
+    return ready&&!immersive&&!document.hidden&&!client.pilotoBloqueado&&$('done').hidden;
+  }
+  function send(phase,e){
+    const box=canvas.getBoundingClientRect();
+    if(!box.width||!box.height)return;
+    client.webAction('pointer',phase,(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height);
+  }
+  function cancel(){
+    if(held!==null)completed=performance.now();
+    held=null;
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(!enabled()||e.isPrimary===false||e.button!==0)return;
+    completed=null;
+    held=e.pointerId;
+    canvas.focus();
+    send('down',e);
+  });
+  addEventListener('pointerup',e=>{
+    if(held===null||e.pointerId!==held||e.button!==0)return;
+    cancel();
+    if(enabled())send('up',e);
+  },true);
+  addEventListener('pointercancel',e=>{if(e.pointerId===held)cancel()},true);
+  addEventListener('blur',cancel);
+  document.addEventListener('visibilitychange',cancel);
+  canvas.addEventListener('click',e=>{
+    if(!enabled()||e.button!==0)return;
+    if(completed!==null&&performance.now()-completed<700)return;
+    const phase=held===null?'click':'up';
+    cancel();
+    send(phase,e);
+  });
+}
 client.pilotoMousePreso=false;
 let walking=false,entering=false,locking=false,mouseHint=0;
 const fullScreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
@@ -308,6 +350,7 @@ async function boot(){
   const missing=Engine.getMissingFeatures({threads:false});
   if(missing.length)throw Error('Falta suporte a '+missing.join(', '));
   if(navigator.xr)try{client.pilotoXR=await navigator.xr.isSessionSupported('immersive-vr')}catch{}
+  setupWindowPointer();
   await client.b13Init(client.pilotoXR);
   $('gpu').hidden=true;
   if(client.b13GPU){
