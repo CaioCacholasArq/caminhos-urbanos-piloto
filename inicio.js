@@ -1,4 +1,4 @@
-const cfg={"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "piloto", "experimentalVK": true, "fileSizes": {"piloto.pck": 51511300, "piloto.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "persistentPaths": []}, endpoint="https://script.google.com/macros/s/AKfycbwOTy3hC4saA7AoTzb3Zn2Z5wPi-dAxD-8jUAHuA6ahIcI2azFW_zBn7o-3NsZogu_X/exec";
+const cfg={"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "piloto", "experimentalVK": true, "fileSizes": {"piloto.pck": 51511572, "piloto.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "persistentPaths": []}, endpoint="https://script.google.com/macros/s/AKfycbwOTy3hC4saA7AoTzb3Zn2Z5wPi-dAxD-8jUAHuA6ahIcI2azFW_zBn7o-3NsZogu_X/exec";
 
 'use strict';
 const $=key=>document.getElementById(key),canvas=$('canvas'),format='CU/10.39/v1';
@@ -8,12 +8,59 @@ let inFlight=null,lastAction=0,renewed=0,expired=false;
 client.b13Touch=matchMedia('(pointer:coarse)').matches;
 client.pilotoBloqueado=false;
 client.pilotoXR=false;
+client.pilotoMousePreso=false;
+let walking=false,entering=false,locking=false,mouseHint=0;
+const fullScreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const canLock=()=>ready&&walking&&!client.b13Touch&&!immersive&&!client.pilotoBloqueado&&
+  !document.hidden&&$('done').hidden&&(fullScreen()||entering);
+function clearMouseHint(){
+  if(mouseHint){clearTimeout(mouseHint);mouseHint=0;$('screen-help').hidden=true}
+}
+function lockFailed(){
+  locking=false;
+  if(!canLock()||document.pointerLockElement===canvas)return;
+  clearMouseHint();
+  $('screen-help').textContent='Clique na cena para olhar com o mouse. Se o navegador bloquear a captura, arraste para olhar.';
+  $('screen-help').hidden=false;
+  mouseHint=setTimeout(clearMouseHint,5500);
+}
+function captureMouse(){
+  if(!canLock()||locking||document.pointerLockElement||!canvas.requestPointerLock)return;
+  locking=true;
+  try{canvas.requestPointerLock()?.catch(lockFailed)}catch{lockFailed()}
+}
+function releaseMouse(){
+  client.pilotoMousePreso=false;
+  clearMouseHint();
+  if(document.pointerLockElement===canvas)document.exitPointerLock();
+}
+client.pilotoCaminhada=value=>{
+  walking=value;
+  if(canLock())captureMouse();
+  else releaseMouse();
+};
+document.addEventListener('pointerlockchange',()=>{
+  locking=false;
+  const lost=client.pilotoMousePreso;
+  client.pilotoMousePreso=document.pointerLockElement===canvas;
+  clearMouseHint();
+  if(!canLock())releaseMouse();
+  else if(lost&&!client.pilotoMousePreso)client.webAction?.('pause');
+});
+document.addEventListener('pointerlockerror',lockFailed);
+canvas.addEventListener('pointerdown',e=>{
+  if(e.button===0&&e.pointerType==='mouse')captureMouse();
+});
+addEventListener('blur',()=>{
+  if(client.pilotoMousePreso){releaseMouse();client.webAction?.('pause')}
+});
 client.pilotoCamada=value=>{$('gpu').hidden=!value};
 client.pilotoPronto=()=>{
   ready=true;$('wait').hidden=true;document.body.classList.add('active');canvas.focus();screenState();
 };
 function screenState(){
-  const full=!!(document.fullscreenElement||document.webkitFullscreenElement);
+  const full=fullScreen();
+  if(!canLock())releaseMouse();
   const label=full?'Sair da tela cheia':'Tela cheia',button=$('screen');
   button.hidden=!ready||immersive||!$('done').hidden||$('access').open;
   button.title=$('screen-label').textContent=label;
@@ -26,15 +73,22 @@ for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEven
 client.pilotoTela=$('screen').onclick=async()=>{
   const root=document.documentElement;
   try{
-    if(document.fullscreenElement||document.webkitFullscreenElement)
+    if(fullScreen())
       await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
-    else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
-    $('screen-help').hidden=true;
+    else{
+      // A chamada de tela cheia consome a ativação do clique.
+      entering=true;
+      canvas.focus();
+      captureMouse();
+      await (root.requestFullscreen||root.webkitRequestFullscreen).call(root);
+    }
+    if(!mouseHint)$('screen-help').hidden=true;
   }catch{
+    clearMouseHint();
     $('screen-help').textContent='O navegador não permitiu a tela cheia. Use a opção de ocultar a barra do navegador, se disponível.';
     $('screen-help').hidden=false;
     setTimeout(()=>$('screen-help').hidden=true,6500);
-  }finally{screenState();canvas.focus()}
+  }finally{entering=false;screenState();canvas.focus()}
 };
 client.pilotoSair=()=>{if(registration&&!closed)interrupt();location.href='./'};
 const fail=err=>{
@@ -184,6 +238,7 @@ addEventListener('pageshow',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)releaseMouse();
   if(document.hidden&&ready&&!closed)client.webAction?.('pause');
   if(!document.hidden)renew();
 });

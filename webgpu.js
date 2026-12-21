@@ -110,7 +110,7 @@ function target(format,w,h) {
   return device.createTexture({size:[w,h],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
 }
 function resize(){
-  const ratio=Math.min(1,device.limits.maxTextureDimension2D/Math.max(innerWidth,innerHeight));
+  const ratio=Math.min(window.devicePixelRatio||1,device.limits.maxTextureDimension2D/Math.max(innerWidth,innerHeight));
   const w=Math.max(1,Math.floor(innerWidth*ratio)),h=Math.max(1,Math.floor(innerHeight*ratio));
   if(w===width&&h===height)return;
   width=canvas.width=w;height=canvas.height=h;
