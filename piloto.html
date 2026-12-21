@@ -1,10 +1,23 @@
 <!doctype html>
 <html lang="pt-BR">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Piloto 10.39 · Caminhos Urbanos</title><link rel="stylesheet" href="piloto.css"><link rel="icon" href="marca.svg"></head>
+<title>Piloto 10.39 · Caminhos Urbanos</title><link rel="stylesheet" href="piloto.css?v=area1"><link rel="icon" href="marca.svg"></head>
 <body>
 <canvas id="gpu" hidden aria-hidden="true"></canvas>
 <canvas id="canvas" tabindex="0" aria-label="Piloto Caminhos Urbanos" oncontextmenu="return false"></canvas>
+<button type="button" id="screen" hidden aria-label="Tela cheia" title="Tela cheia" aria-pressed="false">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg>
+<span id="screen-label">Tela cheia</span></button>
+<p id="screen-help" hidden role="status"></p>
+<dialog id="access" aria-labelledby="access-title">
+<form id="login" autocomplete="off">
+<h2 id="access-title">Área do pesquisador</h2>
+<label for="password">Senha da equipe</label>
+<input type="password" id="password" inputmode="numeric" autocomplete="off" required maxlength="32" aria-describedby="login-hint">
+<p id="login-hint">Digite ou cole os 20 números da senha.</p>
+<p id="login-error" role="status"></p>
+<div class="buttons"><button type="submit" id="enter">Entrar</button><button type="button" id="cancel" class="outline">Voltar</button></div>
+</form></dialog>
 <div hidden><label><input type="checkbox" checked id="ambient"></label><span id="gl-mode"></span><span id="gpu-mode"></span><span id="current-api"></span></div>
 <section id="wait"><main>
 <a href="./">← Caminhos Urbanos</a><p class="label">PILOTO &nbsp; / &nbsp; 10.39</p>
@@ -31,5 +44,5 @@
 <a href="./" class="button outline">Encerrar e voltar</a>
 </main></section>
 <aside>Vire o aparelho na horizontal para continuar.</aside>
-<script src="piloto.js"></script><script src="webgpu.js"></script><script src="inicio.js"></script>
+<script src="piloto.js?v=area1"></script><script src="webgpu.js"></script><script src="inicio.js?v=area1"></script>
 </body></html>

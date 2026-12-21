@@ -144,7 +144,7 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 		};
 		
 async function fetchPilot(file) {
-    const parts = {"piloto.pck": ["piloto.pck.0.bin", "piloto.pck.1.bin", "piloto.pck.2.bin"], "piloto.wasm": ["piloto.wasm.0.bin"]}[file];
+    const parts = {"piloto.pck": ["piloto.pck.0.bin?v=area1", "piloto.pck.1.bin?v=area1", "piloto.pck.2.bin?v=area1"], "piloto.wasm": ["piloto.wasm.0.bin?v=area1"]}[file];
     if (!parts) return fetch(file);
     const responses = await Promise.all(parts.map(path => fetch(path)));
     if (responses.some(r=>!r.ok || !r.body)) throw Error('Falha ao baixar partes de '+file);
