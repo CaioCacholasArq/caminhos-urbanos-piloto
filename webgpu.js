@@ -1,5 +1,5 @@
 'use strict';
-// Piloto 10.39 | o canvas de controles permanece com o Godot. A cena em 3D
+// Piloto 10.48 | o canvas de controles permanece com o Godot. A cena em 3D
 // é desenhada diretamente no segundo canvas com vértices e instâncias do piloto.
 (() => {
 const files=['atlas.png','tokens.png','casca.webp','galhos.webp','folhas.webp','arvore.webp','salas.webp','nuvens.png'];

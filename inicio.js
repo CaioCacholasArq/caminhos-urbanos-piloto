@@ -1,19 +1,62 @@
-const cfg={"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "piloto", "experimentalVK": true, "fileSizes": {"piloto.pck": 51512228, "piloto.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "persistentPaths": []}, endpoint="https://script.google.com/macros/s/AKfycbwOTy3hC4saA7AoTzb3Zn2Z5wPi-dAxD-8jUAHuA6ahIcI2azFW_zBn7o-3NsZogu_X/exec";
+const cfg={"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": true, "executable": "piloto", "experimentalVK": true, "fileSizes": {"piloto.pck": 51665696, "piloto.wasm": 39514754}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "persistentPaths": []}, endpoint="https://script.google.com/macros/s/AKfycbwOTy3hC4saA7AoTzb3Zn2Z5wPi-dAxD-8jUAHuA6ahIcI2azFW_zBn7o-3NsZogu_X/exec";
 
 'use strict';
-const $=key=>document.getElementById(key),canvas=$('canvas'),format='CU/10.39/v1';
+const $=key=>document.getElementById(key),canvas=$('canvas'),format='CU/10.48/v1';
 const client=window;
 let ready=false,registration=null,heartbeat=null,closed=false,immersive=false;
 let inFlight=null,lastAction=0,renewed=0,expired=false;
-client.b13Touch=matchMedia('(pointer:coarse)').matches;
+client.pilotoIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+client.b13Touch=client.pilotoIOS||matchMedia('(pointer:coarse)').matches;
+
+// O campo recebe o toque diretamente, inclusive após fechar o teclado no iOS.
+// O valor só é lido pela pergunta atual, no mesmo fluxo de confirmação do painel.
+let answerField=null;
+client.pilotoCampo=(x,y,w,h)=>{
+  const fresh=!answerField;
+  if(fresh){
+    const field=document.createElement('input');
+    field.id='resposta-ios';
+    field.type='text';
+    field.maxLength=750;
+    field.placeholder='Digite sua resposta';
+    field.setAttribute('aria-label','Sua resposta');
+    field.autocomplete='off';
+    field.enterKeyHint='done';
+    field.style.cssText='position:fixed;z-index:2;box-sizing:border-box;touch-action:manipulation;user-select:text;-webkit-user-select:text;background:#081924;color:#f2f8fa;caret-color:#69dec5;border:0;border-bottom:2px solid #69dec5;border-radius:6px;padding:0 9px;font:16px system-ui,sans-serif';
+    field.addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&!e.isComposing){e.preventDefault();field.blur()}
+    });
+    for(const type of ['keydown','keyup','keypress','touchstart','touchmove','touchend','pointerdown','pointerup','click']){
+      field.addEventListener(type,e=>e.stopPropagation());
+    }
+    answerField=field;
+    canvas.after(field);
+  }
+  const rect=canvas.getBoundingClientRect();
+  const height=Math.max(22,rect.height*h);
+  Object.assign(answerField.style,{
+    left:rect.left+x*rect.width+'px',top:rect.top+y*rect.height+'px',
+    width:rect.width*w+'px',height:height+'px',fontSize:Math.max(16,height*.45)+'px'
+  });
+  if(fresh)answerField.focus({preventScroll:true});
+};
+client.pilotoTexto=()=>answerField?.value??'';
+client.pilotoOcultarTeclado=()=>answerField?.blur();
+client.pilotoFecharCampo=()=>{
+  if(!answerField)return;
+  answerField.remove();
+  answerField=null;
+};
 client.pilotoBloqueado=false;
 client.pilotoXR=false;
 client.pilotoJanelaXR=false;
 function setupWindowPointer(){
   // Em uma janela do visor, um gatilho pode gerar pointerup, click ou ambos.
   // A entrada no WebXR precisa ocorrer durante o próprio gesto do usuário.
-  if(!client.PointerEvent||!(client.pilotoXR||/OculusBrowser|Quest Browser/i.test(navigator.userAgent)))return;
-  client.pilotoJanelaXR=true;
+  if(!client.PointerEvent)return;
+  client.pilotoJanelaXR=client.pilotoXR||/OculusBrowser|Quest Browser/i.test(navigator.userAgent);
+  if(!client.pilotoJanelaXR&&!client.pilotoIOS)return;
   let held=null,completed=null;
   function enabled(){
     return ready&&!immersive&&!document.hidden&&!client.pilotoBloqueado&&$('done').hidden;
@@ -31,13 +74,16 @@ function setupWindowPointer(){
     if(!enabled()||e.isPrimary===false||e.button!==0)return;
     completed=null;
     held=e.pointerId;
-    canvas.focus();
+    if(!client.pilotoIOS)canvas.focus();
     send('down',e);
   });
   addEventListener('pointerup',e=>{
     if(held===null||e.pointerId!==held||e.button!==0)return;
     cancel();
-    if(enabled())send('up',e);
+    if(enabled()){
+      send('up',e);
+      if(answerField&&e.cancelable)e.preventDefault();
+    }
   },true);
   addEventListener('pointercancel',e=>{if(e.pointerId===held)cancel()},true);
   addEventListener('blur',cancel);
@@ -232,13 +278,13 @@ async function post(payload,keepalive=false){
     inFlight={token,choice};
     try{
       const v=await post({action:'reserve',token,choice,...(choice==='auto'?{}:{ticket})});
-      if(v.ok===true&&/^L\d{3}$/.test(v.list)){
-        registration={token,choice:v.list};inFlight=null;
+      if(v.ok===true&&/^L\d{3}(?:C?-[AB])?$/.test(v.slot)){
+        registration={token,choice:v.slot};inFlight=null;
         client.pilotoTrancar();
         lastAction=renewed=Date.now();
         clearInterval(heartbeat);
         heartbeat=setInterval(renew,30000);
-        client.pilotoLista=v.list;
+        client.pilotoLista=v.slot;
       }else{inFlight=null;client.pilotoLista=v.reason||'error'}
     }catch{client.pilotoLista='error'}
   };
